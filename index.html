@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Converter Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <style>
+        :root{--bg-primary:#0f0f14;--bg-secondary:#1a1a24;--bg-tertiary:#14141a;--border-color:#2a2a3a;--text-primary:#e4e4e7;--text-secondary:#a1a1aa;--text-muted:#71717a;--accent:#8b5cf6;--accent-hover:#7c3aed;--success:#22c55e;--warning:#fbbf24;--error:#ef4444;--info:#3b82f6}
+        [data-theme="light"]{--bg-primary:#f8fafc;--bg-secondary:#ffffff;--bg-tertiary:#f1f5f9;--border-color:#e2e8f0;--text-primary:#1e293b;--text-secondary:#475569;--text-muted:#94a3b8}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-primary);min-height:100vh;color:var(--text-primary);padding:1.5rem;transition:background .3s,color .3s}
+        .container{max-width:1100px;margin:0 auto}
+        .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem}
+        .logo{display:flex;align-items:center;gap:.75rem}
+        .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),#a78bfa);border-radius:.5rem;display:flex;align-items:center;justify-content:center;color:#fff}
+        .logo h1{font-size:1.25rem;font-weight:700;background:linear-gradient(90deg,var(--accent),#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .theme-toggle{width:40px;height:40px;border-radius:.5rem;background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+        .theme-toggle:hover{border-color:var(--accent);color:var(--accent)}
+        .conversion-header{display:flex;justify-content:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap}
+        .conversion-pill{display:flex;align-items:center;gap:.5rem;padding:.625rem 1.25rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:9999px;font-size:.85rem;color:var(--text-secondary)}
+        .conversion-pill strong{color:var(--accent)}
+        .conversion-pill select{background:transparent;border:none;color:var(--accent);font-size:.85rem;font-weight:600;cursor:pointer;outline:none}
+        .conversion-pill select option{background:var(--bg-secondary);color:var(--text-primary)}
+        .presets-bar{display:flex;justify-content:center;gap:.5rem;margin-bottom:1.5rem;flex-wrap:wrap}
+        .preset-btn{padding:.5rem 1rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.5rem;font-size:.8rem;color:var(--text-secondary);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:.375rem}
+        .preset-btn:hover{border-color:var(--accent);color:var(--accent)}
+        .preset-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+        .preset-btn svg{width:14px;height:14px}
+        .toolbar{display:flex;align-items:center;justify-content:space-between;padding:.625rem 1rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.75rem;margin-bottom:1rem;flex-wrap:wrap;gap:.75rem}
+        .toolbar-left,.toolbar-right{display:flex;align-items:center;gap:.375rem;flex-wrap:wrap}
+        .toolbar-btn{display:flex;align-items:center;gap:.375rem;padding:.5rem .875rem;background:transparent;border:none;border-radius:.375rem;font-size:.8rem;font-weight:500;color:var(--accent);cursor:pointer;transition:background .2s}
+        .toolbar-btn:hover,.toolbar-btn.active{background:rgba(139,92,246,.1)}
+        .toolbar-btn svg{width:16px;height:16px}
+        .toolbar-divider{width:1px;height:20px;background:var(--border-color);margin:0 .25rem}
+        .file-count-badge{padding:.375rem .75rem;background:var(--bg-tertiary);border-radius:9999px;font-size:.75rem;color:var(--text-muted)}
+        .clear-btn{display:flex;align-items:center;gap:.375rem;padding:.5rem .875rem;background:transparent;border:none;font-size:.8rem;color:var(--error);cursor:pointer;border-radius:.375rem}
+        .clear-btn:hover{background:rgba(239,68,68,.1)}
+        .convert-btn{display:flex;align-items:center;gap:.5rem;padding:.625rem 1.25rem;background:linear-gradient(135deg,var(--accent-hover),var(--accent));border:none;border-radius:.5rem;font-size:.85rem;font-weight:600;color:#fff;cursor:pointer;transition:all .2s}
+        .convert-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 15px rgba(139,92,246,.4)}
+        .convert-btn:disabled{opacity:.5;cursor:not-allowed}
+        .settings-panel{display:none;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.75rem;padding:1.25rem;margin-bottom:1rem;animation:slideDown .2s ease}
+        .settings-panel.active{display:block}
+        @keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+        .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.25rem}
+        .setting-group h4{font-size:.7rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem;display:flex;align-items:center;gap:.375rem}
+        .setting-group h4 svg{width:14px;height:14px}
+        .setting-row{display:flex;align-items:center;justify-content:space-between;padding:.5rem 0}
+        .setting-row label{font-size:.8rem;color:var(--text-secondary)}
+        .toggle{position:relative;width:36px;height:20px;flex-shrink:0}
+        .toggle input{opacity:0;width:0;height:0}
+        .toggle-slider{position:absolute;cursor:pointer;inset:0;background:var(--border-color);border-radius:20px;transition:.3s}
+        .toggle-slider:before{position:absolute;content:"";height:14px;width:14px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s}
+        .toggle input:checked+.toggle-slider{background:var(--accent)}
+        .toggle input:checked+.toggle-slider:before{transform:translateX(16px)}
+        .range-row{padding:.5rem 0}
+        .range-header{display:flex;justify-content:space-between;margin-bottom:.375rem}
+        .range-header label{font-size:.8rem;color:var(--text-secondary)}
+        .range-value{font-size:.75rem;color:var(--accent);font-weight:600}
+        input[type="range"]{width:100%;height:4px;border-radius:2px;background:var(--border-color);outline:none;-webkit-appearance:none}
+        input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer}
+        .resize-options,.rename-options{display:none;margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border-color)}
+        .resize-options.active,.rename-options.active{display:block}
+        .resize-mode{display:flex;gap:.5rem;margin-bottom:.75rem}
+        .resize-mode-btn{flex:1;padding:.375rem;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:.375rem;font-size:.7rem;color:var(--text-muted);cursor:pointer;transition:all .2s}
+        .resize-mode-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+        .resize-inputs{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;align-items:center}
+        .resize-inputs input{width:100%;padding:.5rem;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:.375rem;font-size:.8rem;color:var(--text-primary);text-align:center}
+        .resize-inputs input:focus{outline:none;border-color:var(--accent)}
+        .resize-link{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--accent);cursor:pointer}
+        .rename-row{display:flex;gap:.5rem;margin-bottom:.5rem}
+        .rename-row input{flex:1;padding:.5rem;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:.375rem;font-size:.8rem;color:var(--text-primary)}
+        .rename-row input:focus{outline:none;border-color:var(--accent)}
+        .rename-row input::placeholder{color:var(--text-muted)}
+        .rename-preview{font-size:.7rem;color:var(--text-muted);padding:.5rem;background:var(--bg-tertiary);border-radius:.375rem}
+        .rename-preview code{color:var(--accent)}
+        .file-queue{background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.75rem;overflow:hidden;transition:border-color .2s}
+        .file-queue.drag-over{border-color:var(--accent);background:rgba(139,92,246,.05)}
+        .queue-header{display:none;align-items:center;justify-content:space-between;padding:.75rem 1rem;background:var(--bg-tertiary);border-bottom:1px solid var(--border-color)}
+        .queue-header.active{display:flex}
+        .queue-header-left{display:flex;align-items:center;gap:.75rem}
+        .select-all-checkbox{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+        .queue-title{font-size:.8rem;font-weight:600;color:var(--text-secondary)}
+        .queue-filter{display:flex;gap:.375rem}
+        .filter-btn{padding:.25rem .625rem;background:transparent;border:1px solid var(--border-color);border-radius:.25rem;font-size:.7rem;color:var(--text-muted);cursor:pointer;transition:all .2s}
+        .filter-btn:hover,.filter-btn.active{border-color:var(--accent);color:var(--accent)}
+        .queue-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3rem 2rem;color:var(--text-muted)}
+        .queue-empty svg{width:56px;height:56px;margin-bottom:1rem;opacity:.4}
+        .queue-empty h3{font-size:1rem;margin-bottom:.375rem;color:var(--text-secondary)}
+        .queue-empty p{font-size:.8rem;margin-bottom:1rem}
+        .queue-empty-hint{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
+        .hint-item{display:flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--text-muted);padding:.375rem .75rem;background:var(--bg-tertiary);border-radius:.375rem}
+        .hint-item kbd{padding:.125rem .375rem;background:var(--border-color);border-radius:.25rem;font-size:.65rem}
+        .file-list{max-height:400px;overflow-y:auto}
+        .file-item{display:flex;align-items:center;padding:.875rem 1rem;border-bottom:1px solid var(--border-color);transition:background .2s;cursor:grab}
+        .file-item:last-child{border-bottom:none}
+        .file-item:hover{background:rgba(139,92,246,.03)}
+        .file-item.selected{background:rgba(139,92,246,.08)}
+        .file-item.dragging{opacity:.5;background:rgba(139,92,246,.1)}
+        .file-checkbox{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin-right:.75rem;flex-shrink:0}
+        .drag-handle{width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);margin-right:.5rem;cursor:grab;opacity:.5}
+        .file-item:hover .drag-handle{opacity:1}
+        .file-thumbnail-wrapper{position:relative;margin-right:.875rem;flex-shrink:0}
+        .file-thumbnail{width:44px;height:44px;border-radius:.375rem;object-fit:cover;background:var(--bg-tertiary);cursor:pointer;transition:transform .2s}
+        .file-thumbnail:hover{transform:scale(1.05)}
+        .file-badges{position:absolute;top:-4px;right:-4px;display:flex;flex-direction:column;gap:2px}
+        .mini-badge{font-size:.55rem;padding:.1rem .25rem;border-radius:2px;font-weight:600}
+        .badge-alpha{background:rgba(251,191,36,.2);color:var(--warning)}
+        .badge-large{background:rgba(239,68,68,.2);color:var(--error)}
+        .file-info{flex:1;min-width:0}
+        .file-name{font-size:.85rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.2rem}
+        .file-details{display:flex;align-items:center;gap:.625rem;flex-wrap:wrap}
+        .file-detail{font-size:.7rem;color:var(--text-muted);display:flex;align-items:center;gap:.25rem}
+        .file-detail svg{width:12px;height:12px}
+        .file-status{display:flex;align-items:center;gap:.25rem;font-size:.7rem}
+        .status-dot{width:6px;height:6px;border-radius:50%}
+        .status-ready .status-dot{background:var(--success)}.status-ready{color:var(--success)}
+        .status-error .status-dot{background:var(--error)}.status-error{color:var(--error)}
+        .status-warning .status-dot{background:var(--warning)}.status-warning{color:var(--warning)}
+        .file-estimate{font-size:.7rem;color:var(--text-muted);margin-left:auto;margin-right:1rem;display:flex;align-items:center;gap:.375rem}
+        .estimate-arrow{color:var(--success)}.estimate-arrow.increase{color:var(--error)}
+        .file-actions{display:flex;align-items:center;gap:.5rem}
+        .action-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--border-color);border-radius:.375rem;color:var(--text-muted);cursor:pointer;transition:all .2s}
+        .action-btn:hover{border-color:var(--accent);color:var(--accent)}
+        .action-btn.delete:hover{border-color:var(--error);color:var(--error)}
+        .action-btn svg{width:14px;height:14px}
+        .progress-section{display:none;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.75rem;padding:1.25rem;margin-top:1rem}
+        .progress-section.active{display:block}
+        .progress-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}
+        .progress-title{font-size:.9rem;font-weight:600}
+        .progress-cancel{padding:.375rem .75rem;background:transparent;border:1px solid var(--error);border-radius:.375rem;font-size:.75rem;color:var(--error);cursor:pointer;transition:all .2s}
+        .progress-cancel:hover{background:var(--error);color:#fff}
+        .progress-stats{display:flex;gap:1.5rem;margin-bottom:1rem;flex-wrap:wrap}
+        .progress-stat{font-size:.8rem;color:var(--text-muted)}
+        .progress-stat strong{color:var(--text-primary)}
+        .progress-bar-container{background:var(--bg-tertiary);border-radius:9999px;height:8px;overflow:hidden;margin-bottom:.75rem}
+        .progress-bar{height:100%;background:linear-gradient(90deg,var(--accent-hover),var(--accent));border-radius:9999px;width:0%;transition:width .3s ease}
+        .progress-current{font-size:.75rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .results-section{display:none;margin-top:1rem}
+        .results-section.active{display:block;animation:slideDown .3s ease}
+        .results-summary{background:linear-gradient(135deg,rgba(34,197,94,.1),rgba(34,197,94,.03));border:1px solid rgba(34,197,94,.25);border-radius:.75rem;padding:1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1rem}
+        .results-summary.has-errors{background:linear-gradient(135deg,rgba(251,191,36,.1),rgba(251,191,36,.03));border-color:rgba(251,191,36,.25)}
+        .results-info{display:flex;align-items:center;gap:.875rem}
+        .results-icon{width:40px;height:40px;background:rgba(34,197,94,.15);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--success)}
+        .results-summary.has-errors .results-icon{background:rgba(251,191,36,.15);color:var(--warning)}
+        .results-text h3{font-size:.95rem;font-weight:600;color:var(--success)}
+        .results-summary.has-errors .results-text h3{color:var(--warning)}
+        .results-text p{font-size:.75rem;color:var(--text-muted)}
+        .results-stats{display:flex;gap:1.5rem}
+        .stat{text-align:center}
+        .stat-value{font-size:1.125rem;font-weight:700}
+        .stat-value.positive{color:var(--success)}.stat-value.negative{color:var(--error)}
+        .stat-label{font-size:.65rem;color:var(--text-muted);text-transform:uppercase}
+        .results-actions{display:flex;gap:.5rem}
+        .download-btn{display:flex;align-items:center;gap:.5rem;padding:.625rem 1.25rem;background:linear-gradient(135deg,var(--success),#16a34a);border:none;border-radius:.5rem;font-size:.85rem;font-weight:600;color:#fff;cursor:pointer;transition:all .2s}
+        .download-btn:hover{transform:translateY(-1px);box-shadow:0 4px 15px rgba(34,197,94,.4)}
+        .download-btn svg{width:16px;height:16px}
+        .new-conversion-btn{padding:.625rem 1rem;background:transparent;border:1px solid var(--border-color);border-radius:.5rem;font-size:.85rem;color:var(--text-secondary);cursor:pointer;transition:all .2s}
+        .new-conversion-btn:hover{border-color:var(--accent);color:var(--accent)}
+        .results-table{background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.75rem;overflow:hidden}
+        .results-table-header{display:grid;grid-template-columns:2.5fr 1fr 1fr 1fr .8fr 80px;padding:.75rem 1rem;background:var(--bg-tertiary);font-size:.65rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+        .results-table-body{max-height:300px;overflow-y:auto}
+        .results-row{display:grid;grid-template-columns:2.5fr 1fr 1fr 1fr .8fr 80px;padding:.75rem 1rem;border-bottom:1px solid var(--border-color);align-items:center;font-size:.8rem}
+        .results-row:last-child{border-bottom:none}
+        .results-row.error-row{background:rgba(239,68,68,.05)}
+        .results-filename{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:.75rem}
+        .savings-badge{display:inline-flex;align-items:center;gap:.2rem;padding:.15rem .4rem;border-radius:3px;font-size:.7rem;font-weight:600}
+        .savings-positive{background:rgba(34,197,94,.15);color:var(--success)}
+        .savings-negative{background:rgba(239,68,68,.15);color:var(--error)}
+        .savings-neutral{background:rgba(250,204,21,.15);color:var(--warning)}
+        .status-badge{font-size:.6rem;padding:.15rem .4rem;border-radius:3px;font-weight:600;text-transform:uppercase}
+        .status-optimized{background:rgba(34,197,94,.15);color:var(--success)}
+        .status-optimal{background:rgba(250,204,21,.15);color:var(--warning)}
+        .status-larger{background:rgba(239,68,68,.15);color:var(--error)}
+        .status-failed{background:rgba(239,68,68,.15);color:var(--error)}
+        .row-download-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--border-color);border-radius:.375rem;color:var(--text-muted);cursor:pointer;transition:all .2s}
+        .row-download-btn:hover{border-color:var(--success);color:var(--success)}
+        .row-download-btn svg{width:14px;height:14px}
+        .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:1000;align-items:center;justify-content:center;padding:2rem}
+        .modal.active{display:flex}
+        .modal-content{position:relative;max-width:90vw;max-height:90vh}
+        .modal-close{position:absolute;top:-40px;right:0;width:32px;height:32px;background:var(--bg-secondary);border:none;border-radius:50%;color:var(--text-primary);cursor:pointer;display:flex;align-items:center;justify-content:center}
+        .modal-image{max-width:100%;max-height:80vh;border-radius:.5rem}
+        .modal-info{margin-top:1rem;text-align:center;color:var(--text-secondary);font-size:.85rem}
+        .compare-container{position:relative;max-width:800px;margin:0 auto;overflow:hidden;border-radius:.5rem}
+        .compare-image{width:100%;display:block}
+        .compare-after{position:absolute;top:0;left:0;height:100%;overflow:hidden;width:50%}
+        .compare-after img{position:absolute;top:0;left:0;height:100%;width:auto;max-width:none}
+        .compare-slider{position:absolute;top:0;bottom:0;width:4px;background:#fff;left:50%;transform:translateX(-50%);cursor:ew-resize}
+        .compare-slider::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;background:#fff;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+        .compare-slider::after{content:'↔';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:1rem;color:var(--bg-primary)}
+        .compare-labels{display:flex;justify-content:space-between;margin-top:1rem;color:var(--text-secondary);font-size:.85rem}
+        .toast-container{position:fixed;bottom:2rem;right:2rem;z-index:2000;display:flex;flex-direction:column;gap:.5rem}
+        .toast{display:flex;align-items:center;gap:.75rem;padding:.875rem 1.25rem;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:.5rem;box-shadow:0 4px 20px rgba(0,0,0,.3);animation:slideInRight .3s ease;max-width:350px}
+        @keyframes slideInRight{from{opacity:0;transform:translateX(100px)}to{opacity:1;transform:translateX(0)}}
+        .toast-icon{width:20px;height:20px;flex-shrink:0}
+        .toast.success .toast-icon{color:var(--success)}
+        .toast.error .toast-icon{color:var(--error)}
+        .toast.warning .toast-icon{color:var(--warning)}
+        .toast.info .toast-icon{color:var(--info)}
+        .toast-message{flex:1;font-size:.85rem}
+        .toast-close{background:none;border:none;color:var(--text-muted);cursor:pointer;padding:.25rem}
+        .drop-overlay{display:none;position:fixed;inset:0;background:rgba(139,92,246,.1);border:3px dashed var(--accent);z-index:500;align-items:center;justify-content:center}
+        .drop-overlay.active{display:flex}
+        .drop-overlay-content{text-align:center;color:var(--accent)}
+        .drop-overlay-content svg{width:64px;height:64px;margin-bottom:1rem}
+        .drop-overlay-content h3{font-size:1.5rem}
+        @media(max-width:768px){body{padding:1rem}.toolbar{padding:.5rem}.toolbar-left,.toolbar-right{width:100%;justify-content:center}.toolbar-divider{display:none}.file-estimate{display:none}.results-summary{flex-direction:column;text-align:center}.results-info{flex-direction:column}.results-table-header,.results-row{grid-template-columns:1.5fr 1fr 1fr 60px}.results-table-header>*:nth-child(2),.results-table-header>*:nth-child(3),.results-row>*:nth-child(2),.results-row>*:nth-child(3){display:none}.settings-grid{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="drop-overlay" id="dropOverlay"><div class="drop-overlay-content"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><h3>Drop images here</h3></div></div>
+    <div class="modal" id="previewModal"><div class="modal-content"><button class="modal-close" onclick="closeModal('previewModal')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><img class="modal-image" id="previewModalImage" src="" alt="Preview"><div class="modal-info" id="previewModalInfo"></div></div></div>
+    <div class="modal" id="compareModal"><div class="modal-content" style="max-width:900px;width:100%"><button class="modal-close" onclick="closeModal('compareModal')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><h3 style="color:#fff;margin-bottom:1rem;font-size:1rem">Before / After Comparison</h3><div class="compare-container" id="compareContainer"><img class="compare-image" id="compareBefore" src="" alt="Before"><div class="compare-after" id="compareAfter"><img id="compareAfterImg" src="" alt="After"></div><div class="compare-slider" id="compareSlider"></div></div><div class="compare-labels"><span>Original (<span id="compareBeforeSize">0 KB</span>)</span><span>Converted (<span id="compareAfterSize">0 KB</span>)</span></div></div></div>
+    <div class="toast-container" id="toastContainer"></div>
+    <div class="container">
+        <div class="top-bar"><div class="logo"><div class="logo-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div><h1>Image Converter Pro</h1></div><button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="themeIcon"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div>
+        <div class="conversion-header"><div class="conversion-pill"><span>Convert:</span><strong>Any Image</strong></div><div class="conversion-pill"><span>To:</span><select id="outputFormat"><option value="webp">WebP</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></div></div>
+        <div class="presets-bar"><button class="preset-btn active" data-preset="web" onclick="applyPreset('web')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Web Optimized</button><button class="preset-btn" data-preset="quality" onclick="applyPreset('quality')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>High Quality</button><button class="preset-btn" data-preset="smallest" onclick="applyPreset('smallest')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Smallest Size</button><button class="preset-btn" data-preset="custom" onclick="applyPreset('custom')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Custom</button></div>
+        <div class="toolbar"><div class="toolbar-left"><button class="toolbar-btn" onclick="document.getElementById('fileInput').click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v16m8-8H4"/></svg>Add Files</button><input type="file" id="fileInput" multiple accept="image/*" style="display:none"><div class="toolbar-divider"></div><button class="toolbar-btn" id="settingsBtn" onclick="togglePanel('settingsPanel')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Settings</button><button class="toolbar-btn" onclick="togglePanel('resizeOptions')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>Resize</button><button class="toolbar-btn" onclick="togglePanel('renameOptions')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>Rename</button></div><div class="toolbar-right"><span class="file-count-badge" id="fileCountBadge">0 files</span><button class="clear-btn" onclick="clearAll()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Clear</button><button class="convert-btn" id="convertBtn" onclick="startConversion()" disabled>Convert<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button></div></div>
+        <div class="settings-panel" id="settingsPanel"><div class="settings-grid"><div class="setting-group"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Metadata</h4><div class="setting-row"><label>Strip EXIF & ICC data</label><label class="toggle"><input type="checkbox" id="stripMetadata" checked><span class="toggle-slider"></span></label></div></div><div class="setting-group"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>Smart PNG</h4><div class="setting-row"><label>Auto-detect transparency</label><label class="toggle"><input type="checkbox" id="smartPng" checked><span class="toggle-slider"></span></label></div><div class="setting-row"><label>Optimize color palette</label><label class="toggle"><input type="checkbox" id="reduceColors" checked><span class="toggle-slider"></span></label></div></div><div class="setting-group"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Quality</h4><div class="range-row"><div class="range-header"><label>Compression quality</label><span class="range-value" id="qualityValue">85%</span></div><input type="range" id="lossyQuality" min="50" max="100" value="85"></div></div><div class="setting-group"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Limits</h4><div class="setting-row"><label>Size warning (MB)</label><label class="toggle"><input type="checkbox" id="sizeWarning" checked><span class="toggle-slider"></span></label></div><div class="range-row"><div class="range-header"><label>Threshold</label><span class="range-value" id="sizeThresholdValue">50 MB</span></div><input type="range" id="sizeThreshold" min="10" max="100" value="50"></div></div></div><div class="resize-options" id="resizeOptions"><div class="setting-group" style="max-width:400px"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>Resize Options</h4><div class="resize-mode"><button class="resize-mode-btn active" onclick="setResizeMode('none',this)">None</button><button class="resize-mode-btn" onclick="setResizeMode('percent',this)">%</button><button class="resize-mode-btn" onclick="setResizeMode('dimensions',this)">W×H</button><button class="resize-mode-btn" onclick="setResizeMode('maxWidth',this)">Max W</button><button class="resize-mode-btn" onclick="setResizeMode('maxHeight',this)">Max H</button></div><div class="resize-inputs" id="resizeInputs" style="display:none"><input type="number" id="resizeWidth" placeholder="Width" min="1"><div class="resize-link" onclick="toggleResizeLink()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="linkIcon"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div><input type="number" id="resizeHeight" placeholder="Height" min="1"></div></div></div><div class="rename-options" id="renameOptions"><div class="setting-group" style="max-width:500px"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>Bulk Rename</h4><div class="rename-row"><input type="text" id="renamePrefix" placeholder="Prefix (e.g., img_)" oninput="updateRenamePreview()"><input type="text" id="renameSuffix" placeholder="Suffix (e.g., _web)" oninput="updateRenamePreview()"></div><div class="setting-row"><label>Add sequence number</label><label class="toggle"><input type="checkbox" id="renameSequence" onchange="updateRenamePreview()"><span class="toggle-slider"></span></label></div><div class="rename-preview" id="renamePreview">Preview: <code>image.webp</code> → <code>image.webp</code></div></div></div></div>
+        <div class="file-queue" id="fileQueue"><div class="queue-header" id="queueHeader"><div class="queue-header-left"><input type="checkbox" class="select-all-checkbox" id="selectAll" onchange="toggleSelectAll()"><span class="queue-title">File Queue</span></div><div class="queue-filter"><button class="filter-btn active" onclick="filterFiles('all',this)">All</button><button class="filter-btn" onclick="filterFiles('ready',this)">Ready</button><button class="filter-btn" onclick="filterFiles('warning',this)">Warning</button></div></div><div class="queue-empty" id="queueEmpty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><h3>Drop images here or click "Add Files"</h3><p>Supports PNG, JPG, GIF, BMP, TIFF, WebP and more</p><div class="queue-empty-hint"><div class="hint-item"><kbd>Ctrl</kbd>+<kbd>V</kbd> Paste</div><div class="hint-item"><kbd>Del</kbd> Remove selected</div><div class="hint-item">Drag to reorder</div></div></div><div class="file-list" id="fileList"></div></div>
+        <div class="progress-section" id="progressSection"><div class="progress-header"><span class="progress-title">Converting images...</span><button class="progress-cancel" onclick="cancelConversion()">Cancel</button></div><div class="progress-stats"><div class="progress-stat">Files: <strong id="progressFiles">0/0</strong></div><div class="progress-stat">Processed: <strong id="progressProcessed">0 KB</strong></div><div class="progress-stat">Saved: <strong id="progressSaved">0 KB</strong></div></div><div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div><div class="progress-current" id="progressCurrent">Preparing...</div></div>
+        <div class="results-section" id="resultsSection"><div class="results-summary" id="resultsSummary"><div class="results-info"><div class="results-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div><div class="results-text"><h3 id="resultsTitle">Conversion Complete!</h3><p id="resultsSummaryText">0 files converted</p></div></div><div class="results-stats"><div class="stat"><div class="stat-value" id="statOriginal">0 KB</div><div class="stat-label">Original</div></div><div class="stat"><div class="stat-value" id="statConverted">0 KB</div><div class="stat-label">Converted</div></div><div class="stat"><div class="stat-value positive" id="statSavings">0%</div><div class="stat-label">Saved</div></div></div><div class="results-actions"><button class="new-conversion-btn" onclick="newConversion()">New Conversion</button><button class="download-btn" onclick="downloadFiles()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg><span id="downloadText">Download</span></button></div></div><div class="results-table"><div class="results-table-header"><span>Filename</span><span>Original</span><span>Converted</span><span>Savings</span><span>Status</span><span>Action</span></div><div class="results-table-body" id="resultsTableBody"></div></div></div>
+    </div>
+<script>
+// ===== STATE =====
+let selectedFiles = [], fileAnalysis = new Map(), convertedFiles = [], conversionResults = [];
+let totalOriginalSize = 0, totalConvertedSize = 0, isConverting = false, cancelRequested = false;
+let resizeMode = 'none', resizeLinked = true, currentFilter = 'all', sortableInstance = null;
+
+const presets = {
+    web: { quality: 85, stripMetadata: true, smartPng: true, reduceColors: true },
+    quality: { quality: 95, stripMetadata: false, smartPng: true, reduceColors: false },
+    smallest: { quality: 70, stripMetadata: true, smartPng: true, reduceColors: true },
+    custom: { quality: 85, stripMetadata: true, smartPng: true, reduceColors: true }
+};
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', () => {
+    loadSettings();
+    setupEventListeners();
+    setupDragAndDrop();
+    setupKeyboardShortcuts();
+    applyPreset('web');
+});
+
+function loadSettings() {
+    const saved = localStorage.getItem('imgConverterSettings');
+    if (saved) {
+        try {
+            const s = JSON.parse(saved);
+            if (s.quality) document.getElementById('lossyQuality').value = s.quality;
+            if (s.outputFormat) document.getElementById('outputFormat').value = s.outputFormat;
+            document.getElementById('qualityValue').textContent = (s.quality || 85) + '%';
+        } catch(e) {}
+    }
+    const theme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    updateThemeIcon();
+}
+
+function saveSettings() {
+    const settings = {
+        quality: parseInt(document.getElementById('lossyQuality').value),
+        outputFormat: document.getElementById('outputFormat').value,
+        stripMetadata: document.getElementById('stripMetadata').checked,
+        smartPng: document.getElementById('smartPng').checked,
+        reduceColors: document.getElementById('reduceColors').checked
+    };
+    localStorage.setItem('imgConverterSettings', JSON.stringify(settings));
+}
+
+function setupEventListeners() {
+    document.getElementById('fileInput').addEventListener('change', e => handleFiles(e.target.files));
+    document.getElementById('lossyQuality').addEventListener('input', e => {
+        document.getElementById('qualityValue').textContent = e.target.value + '%';
+        saveSettings();
+    });
+    document.getElementById('sizeThreshold').addEventListener('input', e => {
+        document.getElementById('sizeThresholdValue').textContent = e.target.value + ' MB';
+    });
+    document.getElementById('outputFormat').addEventListener('change', saveSettings);
+    ['stripMetadata','smartPng','reduceColors'].forEach(id => {
+        document.getElementById(id).addEventListener('change', saveSettings);
+    });
+}
+
+function setupDragAndDrop() {
+    let dragCounter = 0;
+    const overlay = document.getElementById('dropOverlay');
+    const queue = document.getElementById('fileQueue');
+    
+    document.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; overlay.classList.add('active'); });
+    document.addEventListener('dragleave', e => { e.preventDefault(); dragCounter--; if (dragCounter === 0) overlay.classList.remove('active'); });
+    document.addEventListener('dragover', e => e.preventDefault());
+    document.addEventListener('drop', e => { e.preventDefault(); dragCounter = 0; overlay.classList.remove('active'); handleFiles(e.dataTransfer.files); });
+    
+    queue.addEventListener('dragenter', () => queue.classList.add('drag-over'));
+    queue.addEventListener('dragleave', e => { if (!queue.contains(e.relatedTarget)) queue.classList.remove('drag-over'); });
+    queue.addEventListener('drop', () => queue.classList.remove('drag-over'));
+}
+
+function setupKeyboardShortcuts() {
+    document.addEventListener('keydown', e => {
+        if (e.ctrlKey && e.key === 'v') {
+            navigator.clipboard.read().then(items => {
+                for (const item of items) {
+                    for (const type of item.types) {
+                        if (type.startsWith('image/')) {
+                            item.getType(type).then(blob => {
+                                const file = new File([blob], `pasted-${Date.now()}.png`, { type });
+                                handleFiles([file]);
+                            });
+                        }
+                    }
+                }
+            }).catch(() => {});
+        }
+        if (e.key === 'Delete') removeSelectedFiles();
+        if (e.key === 'Escape') { closeModal('previewModal'); closeModal('compareModal'); }
+    });
+}
+
+// ===== THEME =====
+function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+    updateThemeIcon();
+}
+
+function updateThemeIcon() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.getElementById('themeIcon').innerHTML = isDark 
+        ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+        : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+}
+
+// ===== PRESETS =====
+function applyPreset(name) {
+    const p = presets[name];
+    document.getElementById('lossyQuality').value = p.quality;
+    document.getElementById('qualityValue').textContent = p.quality + '%';
+    document.getElementById('stripMetadata').checked = p.stripMetadata;
+    document.getElementById('smartPng').checked = p.smartPng;
+    document.getElementById('reduceColors').checked = p.reduceColors;
+    document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.preset === name));
+    if (name === 'custom') document.getElementById('settingsPanel').classList.add('active');
+    saveSettings();
+}
+
+// ===== PANELS =====
+function togglePanel(id) {
+    const panel = document.getElementById(id);
+    const settingsPanel = document.getElementById('settingsPanel');
+    if (id === 'resizeOptions' || id === 'renameOptions') {
+        settingsPanel.classList.add('active');
+        panel.classList.toggle('active');
+    } else {
+        settingsPanel.classList.toggle('active');
+    }
+}
+
+// ===== RESIZE =====
+function setResizeMode(mode, btn) {
+    resizeMode = mode;
+    document.querySelectorAll('.resize-mode-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.getElementById('resizeInputs').style.display = mode === 'none' ? 'none' : 'grid';
+    const wInput = document.getElementById('resizeWidth');
+    const hInput = document.getElementById('resizeHeight');
+    wInput.placeholder = mode === 'percent' ? 'Scale %' : 'Width';
+    hInput.placeholder = mode === 'percent' ? 'Scale %' : 'Height';
+    hInput.style.display = (mode === 'maxWidth' || mode === 'maxHeight' || mode === 'percent') ? 'none' : 'block';
+    document.querySelector('.resize-link').style.display = mode === 'dimensions' ? 'flex' : 'none';
+}
+
+function toggleResizeLink() {
+    resizeLinked = !resizeLinked;
+    document.getElementById('linkIcon').style.opacity = resizeLinked ? 1 : 0.4;
+}
+
+// ===== RENAME =====
+function updateRenamePreview() {
+    const prefix = document.getElementById('renamePrefix').value;
+    const suffix = document.getElementById('renameSuffix').value;
+    const seq = document.getElementById('renameSequence').checked;
+    const format = document.getElementById('outputFormat').value;
+    const ext = format === 'jpeg' ? 'jpg' : format;
+    let result = prefix + (seq ? '001_' : '') + 'image' + suffix + '.' + ext;
+    document.getElementById('renamePreview').innerHTML = `Preview: <code>image.png</code> → <code>${result}</code>`;
+}
+
+// ===== FILES =====
+async function handleFiles(files) {
+    const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+    const threshold = parseInt(document.getElementById('sizeThreshold').value) * 1024 * 1024;
+    const showWarn = document.getElementById('sizeWarning').checked;
+    
+    for (const file of imageFiles) {
+        if (!selectedFiles.some(f => f.name === file.name && f.size === file.size)) {
+            const analysis = await analyzeImage(file);
+            if (showWarn && file.size > threshold) analysis.warning = `Large file (${formatSize(file.size)})`;
+            selectedFiles.push(file);
+            fileAnalysis.set(file, analysis);
+        }
+    }
+    updateFileList();
+    if (imageFiles.length > 0) showToast('success', `Added ${imageFiles.length} file(s)`);
+}
+
+async function analyzeImage(file) {
+    return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            canvas.width = Math.min(img.naturalWidth, 100);
+            canvas.height = Math.min(img.naturalHeight, 100);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let hasAlpha = false, colors = new Set();
+            try {
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                for (let i = 0; i < data.length; i += 4) {
+                    if (data[i + 3] < 255) hasAlpha = true;
+                    if (colors.size < 256) colors.add(`${data[i]>>4},${data[i+1]>>4},${data[i+2]>>4}`);
+                }
+            } catch(e) {}
+            URL.revokeObjectURL(img.src);
+            resolve({ hasAlpha, isLowColor: colors.size < 64, width: img.naturalWidth, height: img.naturalHeight });
+        };
+        img.onerror = () => { URL.revokeObjectURL(img.src); resolve({ hasAlpha: false, isLowColor: false, width: 0, height: 0, error: true }); };
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+function updateFileList() {
+    const badge = document.getElementById('fileCountBadge');
+    const header = document.getElementById('queueHeader');
+    const empty = document.getElementById('queueEmpty');
+    const list = document.getElementById('fileList');
+    const convertBtn = document.getElementById('convertBtn');
+    
+    badge.textContent = `${selectedFiles.length} file${selectedFiles.length !== 1 ? 's' : ''}`;
+    
+    if (selectedFiles.length === 0) {
+        empty.style.display = 'flex';
+        header.classList.remove('active');
+        list.innerHTML = '';
+        convertBtn.disabled = true;
+        if (sortableInstance) { sortableInstance.destroy(); sortableInstance = null; }
+        return;
+    }
+    
+    empty.style.display = 'none';
+    header.classList.add('active');
+    convertBtn.disabled = false;
+    list.innerHTML = '';
+    
+    const filtered = currentFilter === 'all' ? selectedFiles : selectedFiles.filter(f => {
+        const a = fileAnalysis.get(f) || {};
+        return currentFilter === 'warning' ? a.warning : !a.warning && !a.error;
+    });
+    
+    filtered.forEach((file, idx) => {
+        const realIdx = selectedFiles.indexOf(file);
+        const a = fileAnalysis.get(file) || {};
+        const est = estimateSize(file, a);
+        const savings = ((file.size - est) / file.size * 100);
+        const ext = file.name.split('.').pop().toUpperCase();
+        const url = URL.createObjectURL(file);
+        
+        const item = document.createElement('div');
+        item.className = 'file-item' + (a.warning ? ' warning' : '');
+        item.dataset.index = realIdx;
+        item.innerHTML = `
+            <input type="checkbox" class="file-checkbox" data-index="${realIdx}" onchange="updateSelectAll()">
+            <div class="drag-handle"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="9" cy="19" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="15" cy="19" r="2"/></svg></div>
+            <div class="file-thumbnail-wrapper">
+                <img class="file-thumbnail" src="${url}" alt="${file.name}" onclick="openPreview(${realIdx})">
+                <div class="file-badges">${a.hasAlpha ? '<span class="mini-badge badge-alpha">α</span>' : ''}${a.warning ? '<span class="mini-badge badge-large">!</span>' : ''}</div>
+            </div>
+            <div class="file-info">
+                <div class="file-name" title="${file.name}">${file.name}</div>
+                <div class="file-details">
+                    <span class="file-detail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>${a.width||'?'}×${a.height||'?'}</span>
+                    <span class="file-detail">${ext}</span>
+                    <span class="file-detail">${formatSize(file.size)}</span>
+                    <span class="file-status ${a.warning ? 'status-warning' : a.error ? 'status-error' : 'status-ready'}"><span class="status-dot"></span>${a.warning ? 'Warning' : a.error ? 'Error' : 'Ready'}</span>
+                </div>
+            </div>
+            <div class="file-estimate"><span>~${formatSize(est)}</span><span class="estimate-arrow ${savings < 0 ? 'increase' : ''}">${savings > 0 ? '↓' : '↑'}${Math.abs(savings).toFixed(0)}%</span></div>
+            <div class="file-actions">
+                <button class="action-btn" onclick="openPreview(${realIdx})" title="Preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button class="action-btn delete" onclick="removeFile(${realIdx})" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            </div>`;
+        list.appendChild(item);
+    });
+    
+    if (!sortableInstance && typeof Sortable !== 'undefined') {
+        sortableInstance = new Sortable(list, {
+            animation: 150, handle: '.drag-handle', ghostClass: 'dragging',
+            onEnd: evt => { const m = selectedFiles.splice(evt.oldIndex, 1)[0]; selectedFiles.splice(evt.newIndex, 0, m); }
+        });
+    }
+}
+
+function estimateSize(file, analysis) {
+    const quality = parseInt(document.getElementById('lossyQuality').value) / 100;
+    const format = document.getElementById('outputFormat').value;
+    let ratio = format === 'webp' ? (analysis.hasAlpha ? 0.8 : 0.5 * quality + 0.2) : format === 'png' ? 1.0 : 0.4 * quality + 0.3;
+    return Math.round(file.size * ratio);
+}
+
+function removeFile(idx) {
+    const file = selectedFiles[idx];
+    fileAnalysis.delete(file);
+    selectedFiles.splice(idx, 1);
+    updateFileList();
+    showToast('info', 'File removed');
+}
+
+function removeSelectedFiles() {
+    const checked = document.querySelectorAll('.file-checkbox:checked');
+    if (checked.length === 0) return;
+    const indices = Array.from(checked).map(cb => parseInt(cb.dataset.index)).sort((a, b) => b - a);
+    indices.forEach(i => { fileAnalysis.delete(selectedFiles[i]); selectedFiles.splice(i, 1); });
+    updateFileList();
+    showToast('info', `Removed ${indices.length} file(s)`);
+}
+
+function toggleSelectAll() {
+    const all = document.getElementById('selectAll').checked;
+    document.querySelectorAll('.file-checkbox').forEach(cb => cb.checked = all);
+}
+
+function updateSelectAll() {
+    const boxes = document.querySelectorAll('.file-checkbox');
+    const checked = document.querySelectorAll('.file-checkbox:checked');
+    document.getElementById('selectAll').checked = boxes.length > 0 && boxes.length === checked.length;
+}
+
+function filterFiles(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    updateFileList();
+}
+
+function clearAll() {
+    selectedFiles = [];
+    fileAnalysis.clear();
+    convertedFiles = [];
+    conversionResults = [];
+    document.getElementById('fileInput').value = '';
+    updateFileList();
+    document.getElementById('resultsSection').classList.remove('active');
+    showToast('info', 'Queue cleared');
+}
+
+// ===== CONVERSION =====
+async function startConversion() {
+    if (selectedFiles.length === 0 || isConverting) return;
+    
+    isConverting = true;
+    cancelRequested = false;
+    convertedFiles = [];
+    conversionResults = [];
+    totalOriginalSize = 0;
+    totalConvertedSize = 0;
+    
+    const format = document.getElementById('outputFormat').value;
+    const quality = parseInt(document.getElementById('lossyQuality').value) / 100;
+    const smartPng = document.getElementById('smartPng').checked;
+    const reduceColors = document.getElementById('reduceColors').checked;
+    
+    document.getElementById('progressSection').classList.add('active');
+    document.getElementById('resultsSection').classList.remove('active');
+    document.getElementById('convertBtn').disabled = true;
+    
+    let errorCount = 0;
+    
+    for (let i = 0; i < selectedFiles.length; i++) {
+        if (cancelRequested) break;
+        
+        const file = selectedFiles[i];
+        const analysis = fileAnalysis.get(file) || {};
+        totalOriginalSize += file.size;
+        
+        document.getElementById('progressFiles').textContent = `${i + 1}/${selectedFiles.length}`;
+        document.getElementById('progressCurrent').textContent = `Converting: ${file.name}`;
+        document.getElementById('progressBar').style.width = `${((i + 0.5) / selectedFiles.length) * 100}%`;
+        
+        try {
+            const blob = await convertImage(file, analysis, format, quality, smartPng, reduceColors);
+            totalConvertedSize += blob.size;
+            
+            const ext = format === 'jpeg' ? 'jpg' : format;
+            const newName = generateFileName(file.name, ext, i);
+            
+            convertedFiles.push({ name: newName, blob, originalFile: file });
+            conversionResults.push({
+                name: newName, originalName: file.name,
+                originalSize: file.size, convertedSize: blob.size,
+                savings: ((file.size - blob.size) / file.size * 100)
+            });
+        } catch (err) {
+            errorCount++;
+            conversionResults.push({
+                name: file.name, originalName: file.name,
+                originalSize: file.size, convertedSize: 0,
+                savings: 0, error: err.message || 'Conversion failed'
+            });
+        }
+        
+        document.getElementById('progressBar').style.width = `${((i + 1) / selectedFiles.length) * 100}%`;
+        document.getElementById('progressProcessed').textContent = formatSize(totalOriginalSize);
+        document.getElementById('progressSaved').textContent = formatSize(totalOriginalSize - totalConvertedSize);
+    }
+    
+    document.getElementById('progressSection').classList.remove('active');
+    document.getElementById('convertBtn').disabled = false;
+    isConverting = false;
+    
+    if (!cancelRequested) {
+        showResults(errorCount);
+        showToast(errorCount > 0 ? 'warning' : 'success', 
+            errorCount > 0 ? `Converted with ${errorCount} error(s)` : 'Conversion complete!');
+    }
+}
+
+function generateFileName(original, ext, index) {
+    const prefix = document.getElementById('renamePrefix').value;
+    const suffix = document.getElementById('renameSuffix').value;
+    const seq = document.getElementById('renameSequence').checked;
+    const baseName = original.replace(/\.[^/.]+$/, '');
+    const seqNum = seq ? String(index + 1).padStart(3, '0') + '_' : '';
+    return prefix + seqNum + baseName + suffix + '.' + ext;
+}
+
+async function convertImage(file, analysis, format, quality, smartPng, reduceColors) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            let { width, height } = img;
+            
+            // Apply resize
+            if (resizeMode !== 'none') {
+                const w = parseInt(document.getElementById('resizeWidth').value) || 0;
+                const h = parseInt(document.getElementById('resizeHeight').value) || 0;
+                if (resizeMode === 'percent' && w > 0) {
+                    width = Math.round(img.naturalWidth * w / 100);
+                    height = Math.round(img.naturalHeight * w / 100);
+                } else if (resizeMode === 'dimensions' && w > 0 && h > 0) {
+                    width = w; height = h;
+                } else if (resizeMode === 'maxWidth' && w > 0 && img.naturalWidth > w) {
+                    width = w; height = Math.round(img.naturalHeight * (w / img.naturalWidth));
+                } else if (resizeMode === 'maxHeight' && w > 0 && img.naturalHeight > w) {
+                    height = w; width = Math.round(img.naturalWidth * (w / img.naturalHeight));
+                }
+            }
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            let q = quality;
+            if (smartPng && analysis.hasAlpha && format === 'webp') q = 1.0;
+            if (format === 'png') q = undefined;
+            if (reduceColors && analysis.isLowColor && !analysis.hasAlpha) q = Math.min(q || 1, 0.85);
+            
+            canvas.toBlob(blob => {
+                URL.revokeObjectURL(img.src);
+                blob ? resolve(blob) : reject(new Error('Failed to create blob'));
+            }, `image/${format}`, q);
+        };
+        img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error('Failed to load image')); };
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+function cancelConversion() {
+    cancelRequested = true;
+    showToast('warning', 'Conversion cancelled');
+}
+
+function showResults(errorCount = 0) {
+    const section = document.getElementById('resultsSection');
+    const summary = document.getElementById('resultsSummary');
+    
+    section.classList.add('active');
+    summary.classList.toggle('has-errors', errorCount > 0);
+    
+    document.getElementById('resultsTitle').textContent = errorCount > 0 ? 'Completed with Errors' : 'Conversion Complete!';
+    document.getElementById('resultsSummaryText').textContent = `${convertedFiles.length} of ${selectedFiles.length} files converted`;
+    document.getElementById('statOriginal').textContent = formatSize(totalOriginalSize);
+    document.getElementById('statConverted').textContent = formatSize(totalConvertedSize);
+    
+    const savings = totalOriginalSize > 0 ? ((totalOriginalSize - totalConvertedSize) / totalOriginalSize * 100) : 0;
+    const savingsEl = document.getElementById('statSavings');
+    savingsEl.textContent = (savings > 0 ? '-' : '+') + Math.abs(savings).toFixed(1) + '%';
+    savingsEl.className = 'stat-value ' + (savings > 0 ? 'positive' : savings < 0 ? 'negative' : '');
+    
+    document.getElementById('downloadText').textContent = convertedFiles.length > 2 ? 'Download ZIP' : 'Download';
+    
+    const tbody = document.getElementById('resultsTableBody');
+    tbody.innerHTML = '';
+    conversionResults.forEach((r, i) => {
+        const row = document.createElement('div');
+        row.className = 'results-row' + (r.error ? ' error-row' : '');
+        
+        let savingsClass = 'savings-neutral', savingsText = '~0%', statusClass = 'status-optimal', statusText = 'Optimal';
+        if (r.error) {
+            savingsClass = 'savings-negative'; savingsText = 'Error'; statusClass = 'status-failed'; statusText = 'Failed';
+        } else if (r.savings > 5) {
+            savingsClass = 'savings-positive'; savingsText = `↓${r.savings.toFixed(1)}%`; statusClass = 'status-optimized'; statusText = 'Optimized';
+        } else if (r.savings < -5) {
+            savingsClass = 'savings-negative'; savingsText = `↑${Math.abs(r.savings).toFixed(1)}%`; statusClass = 'status-larger'; statusText = 'Larger';
+        }
+        
+        row.innerHTML = `
+            <span class="results-filename" title="${r.name}">${r.name}</span>
+            <span>${formatSize(r.originalSize)}</span>
+            <span>${r.error ? '-' : formatSize(r.convertedSize)}</span>
+            <span><span class="savings-badge ${savingsClass}">${savingsText}</span></span>
+            <span><span class="status-badge ${statusClass}">${statusText}</span></span>
+            <span>${r.error ? '' : `<button class="row-download-btn" onclick="downloadSingle(${i})" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg></button>`}</span>`;
+        tbody.appendChild(row);
+    });
+    
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ===== DOWNLOAD =====
+async function downloadFiles() {
+    if (convertedFiles.length === 0) return;
+    
+    if (convertedFiles.length > 2) {
+        showToast('info', 'Creating ZIP file...');
+        const zip = new JSZip();
+        convertedFiles.forEach(f => zip.file(f.name, f.blob));
+        const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+        downloadBlob(zipBlob, 'converted-images.zip');
+        showToast('success', 'ZIP downloaded!');
+    } else {
+        convertedFiles.forEach(f => downloadBlob(f.blob, f.name));
+        showToast('success', 'Download complete!');
+    }
+}
+
+function downloadSingle(index) {
+    const f = convertedFiles[index];
+    if (f) downloadBlob(f.blob, f.name);
+}
+
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function newConversion() {
+    clearAll();
+    document.getElementById('resultsSection').classList.remove('active');
+}
+
+// ===== PREVIEW & COMPARE =====
+function openPreview(index) {
+    const file = selectedFiles[index];
+    if (!file) return;
+    const analysis = fileAnalysis.get(file) || {};
+    const url = URL.createObjectURL(file);
+    document.getElementById('previewModalImage').src = url;
+    document.getElementById('previewModalInfo').textContent = `${file.name} • ${analysis.width}×${analysis.height} • ${formatSize(file.size)}`;
+    document.getElementById('previewModal').classList.add('active');
+}
+
+function openCompare(index) {
+    const original = selectedFiles[index];
+    const converted = convertedFiles[index];
+    if (!original || !converted) return;
+    
+    const beforeUrl = URL.createObjectURL(original);
+    const afterUrl = URL.createObjectURL(converted.blob);
+    
+    document.getElementById('compareBefore').src = beforeUrl;
+    document.getElementById('compareAfterImg').src = afterUrl;
+    document.getElementById('compareBeforeSize').textContent = formatSize(original.size);
+    document.getElementById('compareAfterSize').textContent = formatSize(converted.blob.size);
+    document.getElementById('compareModal').classList.add('active');
+    
+    setupCompareSlider();
+}
+
+function setupCompareSlider() {
+    const container = document.getElementById('compareContainer');
+    const slider = document.getElementById('compareSlider');
+    const after = document.getElementById('compareAfter');
+    let isDragging = false;
+    
+    const updateSlider = (x) => {
+        const rect = container.getBoundingClientRect();
+        const pos = Math.max(0, Math.min(1, (x - rect.left) / rect.width));
+        slider.style.left = `${pos * 100}%`;
+        after.style.width = `${pos * 100}%`;
+    };
+    
+    slider.addEventListener('mousedown', () => isDragging = true);
+    document.addEventListener('mouseup', () => isDragging = false);
+    document.addEventListener('mousemove', e => { if (isDragging) updateSlider(e.clientX); });
+    container.addEventListener('click', e => updateSlider(e.clientX));
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+}
+
+// ===== TOAST =====
+function showToast(type, message) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    const icons = {
+        success: '<polyline points="20 6 9 17 4 12"/>',
+        error: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+        warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+        info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
+    };
+    
+    toast.innerHTML = `
+        <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icons[type]}</svg>
+        <span class="toast-message">${message}</span>
+        <button class="toast-close" onclick="this.parentElement.remove()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
+    
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+// ===== UTILS =====
+function formatSize(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+</script>
+</body>
+</html>
